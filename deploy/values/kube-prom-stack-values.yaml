@@ -1,0 +1,13 @@
+# deploy/values/kube-prom-stack-values.yaml
+grafana:
+  adminPassword: admin
+  service:
+    type: ClusterIP
+
+alertmanager:
+  alertmanagerSpec:
+    externalUrl: http://alertmanager.monitoring.svc:9093
+
+prometheus:
+  prometheusSpec:
+    scrapeInterval: 15s

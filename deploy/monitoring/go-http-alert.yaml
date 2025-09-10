@@ -1,0 +1,17 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: go-http-alerts
+  namespace: monitoring
+spec:
+  groups:
+  - name: go-http.rules
+    rules:
+    - alert: GoHttpHighErrorRate
+      expr: rate(http_requests_total{job="go-http",status=~"5.."}[1m]) > 0
+      for: 10s
+      labels:
+        severity: critical
+      annotations:
+        summary: "go-http is returning 5xx errors"
+        description: "High error rate detected on go-http demo app"

@@ -1,0 +1,20 @@
+# deploy/monitoring/prometheusrule-high-error.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: go-http-rules
+  namespace: monitoring
+spec:
+  groups:
+  - name: go-http.rules
+    rules:
+    - alert: HighErrorRate
+      expr: |
+        sum(rate(http_requests_total{app="go-http",status=~"5.."}[5m])) 
+          / sum(rate(http_requests_total{app="go-http"}[5m])) > 0.05
+      for: 2m
+      labels:
+        severity: page
+      annotations:
+        summary: "High 5xx error rate for go-http"
+        description: "Error rate >5% over 5m"

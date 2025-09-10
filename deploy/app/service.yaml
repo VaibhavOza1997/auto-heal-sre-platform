@@ -1,0 +1,14 @@
+# deploy/app/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: go-http
+  labels:
+    app: go-http
+spec:
+  selector:
+    app: go-http
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

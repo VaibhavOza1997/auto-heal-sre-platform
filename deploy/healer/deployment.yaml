@@ -1,0 +1,22 @@
+# deploy/healer/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: healer
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: healer}}
+  template:
+    metadata: {labels: {app: healer}}
+    spec:
+      serviceAccountName: healer
+      containers:
+      - name: healer
+        image: ghcr.io/vaibhavoza1997/auto-heal-sre-platform/healer:latest
+  # update after push
+        env:
+        - name: TARGET_NAMESPACE
+          value: "default"
+        - name: TARGET_DEPLOYMENT
+          value: "go-http"
+        ports: [{containerPort: 8080}]

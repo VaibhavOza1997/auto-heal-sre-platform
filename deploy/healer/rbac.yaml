@@ -1,0 +1,29 @@
+# deploy/healer/rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: healer
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: healer-deployer
+  namespace: default
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["get","list","watch","update","patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: healer-deployer
+  namespace: default
+subjects:
+- kind: ServiceAccount
+  name: healer
+roleRef:
+  kind: Role
+  name: healer-deployer
+  apiGroup: rbac.authorization.k8s.io
