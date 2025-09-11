@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: detector
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: detector}
+  template:
+    metadata: {labels: {app: detector}}
+    spec:
+      containers:
+        - name: detector
+          image: ghcr.io/vaibhavoza1997/auto-heal-sre-platform/detector:latest
+          imagePullPolicy: Always
+          env:
+          - name: PYTHONUNBUFFERED
+            value: "1"
+          - name: PROM_URL
+            value: "http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090"
+          - name: HEALER_URL
+            value: "http://healer.default.svc.cluster.local/webhook"

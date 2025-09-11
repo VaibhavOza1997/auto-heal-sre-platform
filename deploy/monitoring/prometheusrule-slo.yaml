@@ -1,0 +1,21 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: slo-burn-rates
+  namespace: monitoring
+spec:
+  groups:
+  - name: slo.rules
+    rules:
+    - alert: SLOErrorBudgetBurn
+      expr: |
+        (
+          sum(rate(http_requests_total{app="go-http",status=~"5.."}[5m]))
+          / sum(rate(http_requests_total{app="go-http"}[5m]))
+        ) > 0.05
+      for: 2m
+      labels:
+        severity: page
+      annotations:
+        summary: "SLO burn rate triggered"
+        description: "Error budget burn >5% for 2m"
