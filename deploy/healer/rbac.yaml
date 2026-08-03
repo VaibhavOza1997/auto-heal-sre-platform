@@ -14,6 +14,13 @@ rules:
 - apiGroups: ["apps"]
   resources: ["deployments"]
   verbs: ["get","list","watch","update","patch"]
+# Read-only: needed to find the previous ReplicaSet's pod template for
+# rollback-on-recent-deploy (services/healer-go/main.go findRevisions()).
+# No write verbs - the healer never modifies ReplicaSets directly, only the
+# owning Deployment, same as `kubectl rollout undo`.
+- apiGroups: ["apps"]
+  resources: ["replicasets"]
+  verbs: ["get","list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

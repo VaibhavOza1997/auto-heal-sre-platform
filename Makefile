@@ -1,4 +1,9 @@
 # Makefile (minimal Day 4)
+# make defaults recipes to /bin/sh (dash on Debian/Ubuntu), which lacks
+# bash's $$SECONDS - the demo-failure/demo-bad-deploy load-generation loops
+# below rely on it and fail under dash with "[: -lt: unexpected operator".
+# Force bash explicitly rather than rewrite the loops in POSIX sh.
+SHELL := /bin/bash
 KIND_NAME=healops
 
 kind-up:
@@ -54,9 +59,13 @@ chaos:
 # pod for its whole session, it does not round-robin) - and the alert rules
 # use a 5m/1h rate() window, so a single request does nothing. This target
 # sets the rate, then hammers the app for ~90s to actually trip HighErrorRate.
+# `disown` on the port-forward job matters: a bare `wait` (below) waits for
+# ALL of the shell's background jobs, not just the curl burst just launched -
+# without disown, the first loop iteration blocks forever on the still-running
+# port-forward and the target hangs until its timeout is hit.
 demo-failure:
 	kubectl port-forward svc/go-http 8081:80 >/tmp/demo-failure-pf.log 2>&1 & \
-	PF_PID=$$!; \
+	PF_PID=$$!; disown; \
 	sleep 2; \
 	curl -sS "http://localhost:8081/fail?rate=80"; echo; \
 	echo "generating load for ~90s so the 5m error-rate window actually trips..."; \
@@ -67,6 +76,39 @@ demo-failure:
 	done; \
 	kill $$PF_PID 2>/dev/null; \
 	echo "done - watch: kubectl logs -f deployment/healer"
+
+# Simulates a bad deploy: bumping DEFAULT_FAIL_RATE is a pod-template change,
+# so Kubernetes creates a brand new ReplicaSet revision whose pods start
+# already failing - exactly the scenario services/healer-go's rollback
+# logic (findRevisions/doRollback) is meant to detect and correlate,
+# distinct from demo-failure (which pokes a running pod's /fail endpoint
+# without creating a new revision, so it only exercises replica_toggle).
+demo-bad-deploy:
+	kubectl set env deployment/go-http DEFAULT_FAIL_RATE=85
+	@echo "waiting for the new revision to finish rolling out..."
+	# Deliberately NOT a fixed sleep: a rollout takes longer than any short
+	# guess, and if the port-forward below binds while it's still in
+	# progress it can pin to a pod that gets terminated moments later
+	# ("network namespace ... is closed"), silently truncating the whole
+	# load-generation run with almost no traffic ever delivered - this is
+	# exactly what happened the first few times this target was tested live.
+	kubectl rollout status deployment/go-http -n default --timeout=60s
+	@echo "generating load so the error rate actually registers..."
+	kubectl port-forward svc/go-http 8081:80 >/tmp/demo-bad-deploy-pf.log 2>&1 & \
+	PF_PID=$$!; disown; \
+	sleep 2; \
+	end=$$((SECONDS+150)); \
+	while [ $$SECONDS -lt $$end ]; do \
+	  for i in $$(seq 1 10); do curl -s -o /dev/null http://localhost:8081/ & done; \
+	  wait; sleep 1; \
+	done; \
+	kill $$PF_PID 2>/dev/null; \
+	echo "done - watch: kubectl logs -f deployment/healer"
+
+# Reverts the env var this target set, independent of whatever the healer
+# did or didn't do - lets you reset to a known-good state for a repeat run.
+demo-bad-deploy-reset:
+	kubectl set env deployment/go-http DEFAULT_FAIL_RATE=0
 
 down:
 	kind delete cluster --name $(KIND_NAME)

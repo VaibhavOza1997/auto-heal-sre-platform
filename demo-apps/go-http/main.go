@@ -73,6 +73,18 @@ func setFailure(w http.ResponseWriter, r *http.Request) {
 func main() {
 	rand.Seed(time.Now().UnixNano())
 
+	// DEFAULT_FAIL_RATE lets a Deployment env-var change alone simulate a
+	// "bad deploy" (new pod template -> new ReplicaSet revision -> pods that
+	// start already failing), without needing to build a new image or call
+	// /fail by hand after rollout. See Makefile's demo-bad-deploy target and
+	// services/healer-go's rollback-on-recent-deploy logic, which this exists
+	// to give something real to detect and correlate.
+	if v := os.Getenv("DEFAULT_FAIL_RATE"); v != "" {
+		if i, err := strconv.Atoi(v); err == nil && i >= 0 && i <= 100 {
+			atomic.StoreInt64(&failRate, int64(i))
+		}
+	}
+
 	// register metrics
 	prometheus.MustRegister(requestsTotal)
 	prometheus.MustRegister(requestDuration)

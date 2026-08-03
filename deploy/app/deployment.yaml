@@ -15,6 +15,9 @@ spec:
       containers:
       - name: app
         image: ghcr.io/vaibhavoza1997/auto-heal-sre-platform/go-http:latest
+        env:
+        - name: DEFAULT_FAIL_RATE
+          value: "0"
         ports: [{containerPort: 8080}]
         # Deliberately NOT "/" - that endpoint's failure rate is controlled
         # by /fail for the demo. Probing it would make kubelet restart the

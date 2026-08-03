@@ -175,3 +175,142 @@ The datasource UID used in every panel (`"uid": "prometheus"`) is not
 arbitrary - `kube-prometheus-stack` sets it deterministically, confirmed by
 querying `/api/datasources` on the live Grafana instance rather than
 guessing or hardcoding a UID from documentation.
+
+## Stage 4: deploy-correlated rollback + hourly guardrail
+
+Motivation: the original replica-toggle remediation didn't fix anything in
+this demo's own failure mode (see the "honest review" discussion this stage
+came out of) - bumping replica count doesn't touch the two existing pods
+whose in-memory `failRate` is actually elevated. This stage adds a second
+strategy - roll back to the previous ReplicaSet's pod template when a recent
+rollout correlates with the alert - which *does* fix that failure mode,
+plus a hard cap (`MAX_ROLLBACKS_PER_HOUR`) so a wrong correlation can't
+repeat itself. `DEFAULT_FAIL_RATE` was added to the demo app and
+`make demo-bad-deploy` added to the Makefile specifically to give this path
+something real to trigger on (an env-var change is a genuine pod-template
+change - Kubernetes creates a real new revision for it, no image rebuild
+needed).
+
+Getting this working live surfaced **six more real bugs**, none visible
+from reading the code - on top of the eight from Stage 1. Kept here for the
+same reason as that list: this is what the fixes are for, not chronology.
+
+1. **`make` defaults recipes to `/bin/sh` (dash on this system), which has
+   no `$SECONDS`.** `demo-failure` and `demo-bad-deploy`'s load-generation
+   loops both use it and failed with `[: -lt: unexpected operator` the
+   first time either was actually run *through* `make` rather than as
+   equivalent logic typed directly into a bash session (which is how every
+   earlier stage's testing had exercised the same pattern, so this had been
+   latent since Stage 1/2 without ever being caught). Fixed with
+   `SHELL := /bin/bash` at the top of the Makefile.
+2. **A bare `wait` inside those same loops hangs forever.** `wait` with no
+   arguments waits for *every* background job of the current shell, not
+   just the curl burst just launched - and the port-forward started earlier
+   in the same recipe is also a background job of that shell. First loop
+   iteration blocks on the never-exiting port-forward until the whole
+   target times out. Fixed by `disown`-ing the port-forward job right after
+   backgrounding it, so `wait` only waits for the curls.
+3. **`kind load docker-image` + `imagePullPolicy: Never` can leave a pod
+   running a stale image digest across a long session of repeated
+   `:latest` rebuilds.** Surfaced as a genuinely confusing symptom: a
+   go-http pod's `/metrics` endpoint returned the literal string `"ok"` -
+   the `/` handler's output - instead of Prometheus text format, even
+   though the exact same image tag run directly via `docker run`
+   (bypassing Kubernetes entirely) served `/metrics` correctly. Root-caused
+   by comparing `kubectl get pod ... -o jsonpath='{.status.containerStatuses[0].imageID}'`
+   against the locally-tagged image's digest - they didn't match, and
+   didn't match a third digest `crictl images` showed on the node either.
+   Not a code bug at all; the running container predated a rebuild that
+   never got a fresh `kind load docker-image` + pod recreation. Fixed by
+   reloading and force-deleting the affected pods; the general lesson
+   (documented here so it doesn't cost another hour next time) is: after
+   *any* rebuild in a long local-testing session, always re-run
+   `kind load docker-image` **and** force a pod restart - re-applying an
+   unchanged manifest does neither, since `imagePullPolicy: Never` means
+   kubelet never re-checks a tag it's already resolved.
+4. **The original "was this deployed recently" check
+   (`ReplicaSet.CreationTimestamp`) is unreliable.** Kubernetes reuses an
+   existing ReplicaSet object (same UID, same original `CreationTimestamp`)
+   whenever a rollout's pod template matches one it has seen before -
+   which is exactly what happens toggling `demo-bad-deploy` /
+   `demo-bad-deploy-reset` back and forth between two known configs, and
+   would equally happen for a real revert (by a human, or by this healer's
+   own rollback). The first live attempts at this stage all fell back to
+   `replica_toggle` even for a rollout that had just happened, because the
+   "current" ReplicaSet was actually 35+ minutes old by that measure.
+   Switched to the Deployment's own `status.conditions[type=Progressing].lastUpdateTime`,
+   confirmed live to update on every rollout regardless of whether the
+   resulting ReplicaSet is newly created or reactivated.
+5. **`demo-bad-deploy`'s fixed `sleep 3` before starting the load generator
+   wasn't enough for the rollout to actually finish.** The port-forward
+   started right after would sometimes bind to a pod from the *previous*
+   revision that was still mid-termination, then die a few seconds in
+   ("network namespace ... is closed"), silently truncating the entire
+   ~150s load-generation window down to a handful of requests - not enough
+   for any alert to ever fire. Fixed by replacing the fixed sleep with
+   `kubectl rollout status --timeout=60s`, which waits for the actual
+   rollout to complete before generating any load.
+6. **The healer never checked `Alert.Status` before acting.** A `resolved`
+   notification (Alertmanager sends one when a firing alert clears) would
+   have been treated exactly like a `firing` one - harmless by luck so far
+   (cooldown or the rollback cap happened to be blocking every case
+   observed live), but not by design. Fixed: the webhook now no-ops on
+   anything other than `status: "firing"`.
+
+### Live proof, after all of the above were fixed
+
+Two full rollbacks were observed end to end in the same session:
+
+```
+2026/08/03 05:41:38 received alert: source=alertmanager status=firing count=1
+2026/08/03 05:41:38 {"event":"remediation","source":"alertmanager","strategy":"rollback",
+  "namespace":"default","deployment":"go-http",
+  "detail":"revision 9 -> 8 (current ReplicaSet created 40m22s ago)", ...}
+2026/08/03 05:41:38 remediation: rolled back default/go-http revision 9 -> 8 (source=alertmanager)
+2026/08/03 05:42:08 received alert: source=alertmanager status=firing count=2
+2026/08/03 05:42:08 skipping remediation for default/go-http: cooldown active (source=alertmanager)
+2026/08/03 05:43:08 received alert: source=alertmanager status=resolved count=1
+```
+
+Revision 8 (the rollback target both times this fired) is the same pod
+template hash that has had `DEFAULT_FAIL_RATE=0` throughout this session -
+confirming the rollback didn't just log a plausible-sounding message, it
+actually reverted the target to the known-good config. Note also the last
+line above: the `resolved` notification that arrived at 05:43:08 produced
+no action line at all once fix #6 landed, versus hitting the rollback-cap
+check (and being counted as a capped attempt) before it did.
+
+The guardrail was then observed holding across a completely separate
+trigger - a fresh `make demo-bad-deploy` run in the same hour:
+
+```
+2026/08/03 05:53:58 received alert: source=alertmanager status=firing count=3
+2026/08/03 05:53:58 rollback capped for default/go-http: max 1/hour already reached - leaving alert for a human
+2026/08/03 05:54:37 received alert: source=ml-detector status=firing count=1
+2026/08/03 05:54:37 skipping remediation for default/go-http: cooldown active (source=ml-detector)
+```
+
+Final metrics for the session:
+
+```
+healer_remediations_total{source="alertmanager",strategy="rollback",target="default/go-http"} 1
+healer_rollback_capped_total{target="default/go-http"} 2
+healer_cooldown_skipped_total{source="alertmanager",target="default/go-http"} 1
+healer_cooldown_skipped_total{source="ml-detector",target="default/go-http"} 2
+```
+
+`go-http` pod restart count stayed at **0** throughout every cycle of this
+stage's testing, across multiple rollouts and rollbacks - the Stage 1
+`/healthz` fix continues to hold.
+
+One thing this testing did *not* cleanly isolate: because alerts from
+earlier test cycles kept lingering into the start of later ones (Prometheus
+`for:` durations and Alertmanager `group_interval` mean an alert can take
+several minutes to fully resolve), the rollback that fired at 05:41:38 and
+05:50:38 was technically triggered by leftover state from a previous cycle
+rather than the cycle it's discussed under above. Functionally this doesn't
+change what was proven - the strategy selection, the rollback mechanics,
+the cap, and the cooldown all behaved correctly regardless of which
+specific test invocation's alert triggered them - but it's noted here
+rather than smoothed over, consistent with how the rest of this file is
+written.

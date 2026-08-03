@@ -52,12 +52,35 @@ healer webhook:
    anomaly. It never goes through Alertmanager.
 
 Both paths hit the same `POST /webhook` on the healer. The healer tags each
-request with its source (`alertmanager` or `ml-detector`) and enforces one
-60-second cooldown per target (`namespace/deployment`) so a near-simultaneous
-firing from both paths only triggers one remediation. "Remediation" here is
-intentionally simple: bump the target `Deployment`'s replica count by one,
-wait 3 seconds, then set it back - a forced rollout, not a diagnosis. It's an
-honest MVP pattern, not a claim of intelligent root-causing.
+request with its source (`alertmanager` or `ml-detector`), ignores anything
+that isn't a `firing` notification (a `resolved` delivery is a no-op), and
+enforces one 60-second cooldown per target (`namespace/deployment`) so a
+near-simultaneous firing from both paths only triggers one remediation.
+
+**Remediation is one of two strategies**, chosen per incident:
+
+- **Rollback** - if the target Deployment had a rollout within the last 10
+  minutes (`RECENT_DEPLOY_WINDOW_MINUTES`), the healer assumes that rollout
+  caused the alert and reverts to the previous ReplicaSet's pod template -
+  the same effect as `kubectl rollout undo`, implemented directly via
+  client-go since the distroless image ships no kubectl binary or shell.
+  Recency is read from the Deployment's own `Progressing` condition
+  (`LastUpdateTime`), not the ReplicaSet's `CreationTimestamp` - Kubernetes
+  reuses an existing ReplicaSet object whenever a rollout's pod template
+  matches one it has seen before (reverting to a previous config, whether by
+  a human or by this healer, does exactly that), so `CreationTimestamp` can
+  be stale for a rollout that just happened.
+- **Replica toggle** - otherwise, falls back to bumping replicas by one and
+  back down, forcing a fresh scheduling without claiming to know a cause.
+
+This is a **correlation heuristic, not root-cause analysis**: "the current
+revision is young" doesn't prove it caused the alert - it could be an
+unrelated dependency outage that happens to coincide with a recent deploy.
+That's why it's capped: **`MAX_ROLLBACKS_PER_HOUR`** (default 1) limits how
+many auto-rollbacks a single target gets per hour. If a rollback didn't fix
+it, guessing again is more likely to make things worse than better - the
+healer stops and leaves the alert firing for a human instead of repeating
+itself. `healer_rollback_capped_total` tracks how often this held.
 
 ## Quickstart
 
@@ -66,8 +89,17 @@ container runtime).
 
 ```sh
 make demo-up      # cluster -> monitoring stack -> app -> healer -> rules -> detector
-make demo-failure  # injects failures + generates load for ~90s
+make demo-failure  # injects failures + generates load - exercises replica_toggle
 kubectl logs -f deployment/healer   # watch it fire
+```
+
+For the rollback path specifically (`make demo-failure` never creates a new
+revision, so it can only ever exercise `replica_toggle`):
+
+```sh
+make demo-bad-deploy        # simulates a bad deploy, waits for rollout, generates load
+kubectl logs -f deployment/healer   # watch it correlate and roll back
+make demo-bad-deploy-reset  # manually revert if the hourly cap already held
 ```
 
 `make demo-up` builds nothing for you - it applies the manifests in
@@ -113,12 +145,18 @@ pattern `detector-py` already used for the same division.
 
 ## Known limitations (stated honestly, not hidden)
 
-- The healer's remediation is a blind replica toggle. It reads `TARGET_NAMESPACE`/
-  `TARGET_DEPLOYMENT` from its own env, not from the alert payload - so it
-  cannot yet target different deployments based on which alert fired.
-- Cooldown/dedup state is in-process memory on a single healer replica. It
-  resets on healer restart and doesn't coordinate across multiple healer
-  replicas (the deployment runs with `replicas: 1`).
+- The healer reads `TARGET_NAMESPACE`/`TARGET_DEPLOYMENT` from its own env,
+  not from the alert payload - it cannot yet target different deployments
+  based on which alert fired, or manage more than one target.
+- The rollback strategy is a **correlation heuristic** ("a rollout happened
+  recently") capped by `MAX_ROLLBACKS_PER_HOUR`, not root-cause analysis. It
+  can still roll back a deploy that wasn't actually the cause; the cap
+  bounds the damage from a wrong guess to one bad rollback per target per
+  hour, it doesn't prevent the first one.
+- Cooldown state, the rollback-attempt cap, and the resulting behavior are
+  all in-process memory on a single healer replica. They reset on healer
+  restart and don't coordinate across multiple replicas (the deployment
+  runs with `replicas: 1`).
 - `kubectl port-forward svc/...` pins to a single backing pod for its whole
   session rather than round-robining - relevant if you're debugging by hand,
   see `docs/demo-notes.md`.
