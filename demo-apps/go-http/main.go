@@ -80,6 +80,11 @@ func main() {
 	// handlers
 	http.HandleFunc("/", handler)
 	http.HandleFunc("/fail", setFailure)
+	// Dedicated liveness/readiness target, deliberately NOT subject to the
+	// injected failure rate above - otherwise kubelet's own probe restarts
+	// the pod (wiping the in-memory failRate) before the alert/healer loop
+	// this app exists to demo ever gets a chance to react.
+	http.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(200) })
 	http.Handle("/metrics", promhttp.Handler()) // <- Prometheus scrape endpoint
 
 	port := os.Getenv("PORT")

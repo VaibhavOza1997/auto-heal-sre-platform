@@ -28,8 +28,14 @@ def main():
             start = rfc3339_z(start_dt)
             end = rfc3339_z(end_dt)
 
-            q_err = 'sum(rate(http_requests_total{app="go-http",status=~"5.."}[1m]))'
-            q_all = 'sum(rate(http_requests_total{app="go-http"}[1m]))'
+            # job="go-http" (from the ServiceMonitor's own name), not app=.
+            # ServiceMonitor scraping only ever adds a job label automatically;
+            # an app label would require explicit targetLabels, which this
+            # ServiceMonitor doesn't set. Filtering on app= here silently
+            # matched nothing and starved the detector of data (see
+            # docs/demo-notes.md, bug #1).
+            q_err = 'sum(rate(http_requests_total{job="go-http",status=~"5.."}[1m]))'
+            q_all = 'sum(rate(http_requests_total{job="go-http"}[1m]))'
 
             err = np.array(prom_query_range(q_err, start, end))
             allr = np.array(prom_query_range(q_all, start, end))

@@ -14,11 +14,15 @@ spec:
     spec:
       containers:
       - name: app
-        image: ghcr.io/youruser/go-http:latest   # update after push
+        image: ghcr.io/vaibhavoza1997/auto-heal-sre-platform/go-http:latest
         ports: [{containerPort: 8080}]
+        # Deliberately NOT "/" - that endpoint's failure rate is controlled
+        # by /fail for the demo. Probing it would make kubelet restart the
+        # pod (wiping the injected fail rate) before the alert loop this app
+        # exists to demo ever gets a chance to react. See docs/demo-notes.md.
         readinessProbe:
-          httpGet: {path: "/", port: 8080}
+          httpGet: {path: "/healthz", port: 8080}
           initialDelaySeconds: 2
         livenessProbe:
-          httpGet: {path: "/", port: 8080}
+          httpGet: {path: "/healthz", port: 8080}
           initialDelaySeconds: 2

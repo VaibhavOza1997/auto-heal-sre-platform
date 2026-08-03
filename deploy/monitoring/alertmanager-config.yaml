@@ -10,11 +10,25 @@ metadata:
 stringData:
   alertmanager.yaml: |
     route:
-      receiver: "healer"
+      receiver: "null"
       group_wait: 10s
       group_interval: 30s
       repeat_interval: 2m
+      routes:
+      # Only the go-http fast-burn alerts trigger auto-remediation. Matching
+      # on alertname (not just severity=critical/page) so unrelated cluster
+      # alerts - e.g. etcdInsufficientMembers, which is also severity:critical -
+      # don't spuriously hit the healer's replica-toggle webhook.
+      # SLOErrorBudgetBurn's slow-burn warning is informational - it still
+      # shows up in Prometheus/Grafana, it just doesn't page the healer.
+      - matchers:
+        - alertname =~ "GoHttpHighErrorRate|HighErrorRate"
+        receiver: "healer"
     receivers:
+    - name: "null"
     - name: "healer"
       webhook_configs:
-      - url: "http://healer.default.svc.cluster.local:8080/webhook"
+      # Service exposes port 80 (-> pod's containerPort 8080 via targetPort).
+      # Posting directly to :8080 has no route - only the Service's declared
+      # port is programmed into kube-proxy's rules for the ClusterIP.
+      - url: "http://healer.default.svc.cluster.local/webhook"

@@ -4,14 +4,16 @@ kind: PrometheusRule
 metadata:
   name: go-http-rules
   namespace: monitoring
+  labels:
+    release: monitoring       # <-- required for the Prometheus CR's ruleSelector to pick this up
 spec:
   groups:
   - name: go-http.rules
     rules:
     - alert: HighErrorRate
       expr: |
-        sum(rate(http_requests_total{app="go-http",status=~"5.."}[5m])) 
-          / sum(rate(http_requests_total{app="go-http"}[5m])) > 0.05
+        sum(rate(http_requests_total{job="go-http",status=~"5.."}[5m]))
+          / sum(rate(http_requests_total{job="go-http"}[5m])) > 0.05
       for: 2m
       labels:
         severity: page

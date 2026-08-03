@@ -3,19 +3,25 @@ kind: PrometheusRule
 metadata:
   name: slo-burn-rates
   namespace: monitoring
+  labels:
+    release: monitoring       # <-- required for the Prometheus CR's ruleSelector to pick this up
 spec:
   groups:
   - name: slo.rules
     rules:
+    # Slow-burn companion to HighErrorRate (prometheusrule-high-error.yaml):
+    # that rule is the fast-burn trip wire (5m window, pages immediately).
+    # This one watches for sustained, lower-grade budget consumption over a
+    # longer window - the standard fast+slow multi-window SLO burn pattern.
     - alert: SLOErrorBudgetBurn
       expr: |
         (
-          sum(rate(http_requests_total{app="go-http",status=~"5.."}[5m]))
-          / sum(rate(http_requests_total{app="go-http"}[5m]))
-        ) > 0.05
-      for: 2m
+          sum(rate(http_requests_total{job="go-http",status=~"5.."}[1h]))
+          / sum(rate(http_requests_total{job="go-http"}[1h]))
+        ) > 0.02
+      for: 15m
       labels:
-        severity: page
+        severity: warning
       annotations:
-        summary: "SLO burn rate triggered"
-        description: "Error budget burn >5% for 2m"
+        summary: "SLO error budget burning steadily"
+        description: "Error rate >2% sustained over 1h - budget consumption, not yet page-worthy"

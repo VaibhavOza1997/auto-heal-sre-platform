@@ -1,0 +1,18 @@
+# deploy/monitoring/healer-servicemonitor.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: healer
+  namespace: monitoring
+  labels:
+    release: monitoring       # <-- required
+spec:
+  selector:
+    matchLabels:
+      app: healer
+  namespaceSelector:
+    matchNames: [ default ]
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

@@ -1,0 +1,12 @@
+# graphify knowledge-graph output (local tooling artifact, not project content)
+graphify-out/
+
+# compiled Go binaries (should be built via Dockerfile, not committed)
+services/healer-go/healer
+demo-apps/go-http/server
+
+# local scratch
+*.log
+.DS_Store
+__pycache__/
+*.pyc

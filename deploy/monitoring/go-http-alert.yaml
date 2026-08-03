@@ -3,6 +3,8 @@ kind: PrometheusRule
 metadata:
   name: go-http-alerts
   namespace: monitoring
+  labels:
+    release: monitoring       # <-- required for the Prometheus CR's ruleSelector to pick this up
 spec:
   groups:
   - name: go-http.rules
