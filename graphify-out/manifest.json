@@ -1,0 +1,137 @@
+{
+  "demo-apps/go-http/go.mod": {
+    "mtime": 1785722606.2965739,
+    "ast_hash": "f6408866b3e6e6c258c89e46a0dfd19c",
+    "semantic_hash": "f6408866b3e6e6c258c89e46a0dfd19c"
+  },
+  "demo-apps/go-http/main.go": {
+    "mtime": 1785732874.9046106,
+    "ast_hash": "4fec1ce071839f5f697c02c1660b6e6f",
+    "semantic_hash": "4fec1ce071839f5f697c02c1660b6e6f"
+  },
+  "docs/grafana_dashboard.json": {
+    "mtime": 1785722606.3712597,
+    "ast_hash": "784450d2c67a71258eedc400c6a24fed",
+    "semantic_hash": "784450d2c67a71258eedc400c6a24fed"
+  },
+  "services/detector-py/app.py": {
+    "mtime": 1785730084.3120153,
+    "ast_hash": "db3791fa1eaddd138b1f808248ecc5e8",
+    "semantic_hash": "db3791fa1eaddd138b1f808248ecc5e8"
+  },
+  "services/healer-go/go.mod": {
+    "mtime": 1785730084.3120153,
+    "ast_hash": "5d47db0641502b4261f56df46d0d4527",
+    "semantic_hash": "5d47db0641502b4261f56df46d0d4527"
+  },
+  "services/healer-go/main.go": {
+    "mtime": 1785736109.1557121,
+    "ast_hash": "add149f709fa09bc4acc8f81739e449c",
+    "semantic_hash": "add149f709fa09bc4acc8f81739e449c"
+  },
+  "deploy/app/deployment.yaml": {
+    "mtime": 1785732883.0606058,
+    "ast_hash": "c8e1859102b8a96d6967f318ed3d087d",
+    "semantic_hash": "c8e1859102b8a96d6967f318ed3d087d"
+  },
+  "deploy/app/service.yaml": {
+    "mtime": 1785722606.3705633,
+    "ast_hash": "b5434d5fa341f6b5a1499dbbd4aaa431",
+    "semantic_hash": "b5434d5fa341f6b5a1499dbbd4aaa431"
+  },
+  "deploy/chaos/pod-kill.yaml": {
+    "mtime": 1785722606.3705633,
+    "ast_hash": "8d497873f6271fd66ea5609cca6f8744",
+    "semantic_hash": "8d497873f6271fd66ea5609cca6f8744"
+  },
+  "deploy/detector/deployment.yaml": {
+    "mtime": 1785722606.3705633,
+    "ast_hash": "0c13ff00037418ea5cb50eae1d8e7957",
+    "semantic_hash": "0c13ff00037418ea5cb50eae1d8e7957"
+  },
+  "deploy/healer/deployment.yaml": {
+    "mtime": 1785732861.8686187,
+    "ast_hash": "0dfba218c4806a111172478235dae7e3",
+    "semantic_hash": "0dfba218c4806a111172478235dae7e3"
+  },
+  "deploy/healer/rbac.yaml": {
+    "mtime": 1785732853.1176243,
+    "ast_hash": "6e71f69b4496008c0c2447792a266686",
+    "semantic_hash": "6e71f69b4496008c0c2447792a266686"
+  },
+  "deploy/healer/service.yaml": {
+    "mtime": 1785730084.3100152,
+    "ast_hash": "75ecf0e722ae27ab771f7cf55935a8eb",
+    "semantic_hash": "75ecf0e722ae27ab771f7cf55935a8eb"
+  },
+  "deploy/kind-cluster.yaml": {
+    "mtime": 1785722606.370832,
+    "ast_hash": "c95d0a07e47e90ffa543e1db52245f07",
+    "semantic_hash": "c95d0a07e47e90ffa543e1db52245f07"
+  },
+  "deploy/monitoring/alertmanager-config.yaml": {
+    "mtime": 1785730084.3100152,
+    "ast_hash": "9718be0b023fad34b6f83f3921fb19b0",
+    "semantic_hash": "9718be0b023fad34b6f83f3921fb19b0"
+  },
+  "deploy/monitoring/go-http-alert.yaml": {
+    "mtime": 1785730084.3100152,
+    "ast_hash": "297a57bbb9d43831d06850403d899950",
+    "semantic_hash": "297a57bbb9d43831d06850403d899950"
+  },
+  "deploy/monitoring/go-http-servicemonitor.yaml": {
+    "mtime": 1785722606.3709955,
+    "ast_hash": "deb4591ddfaeb38cec1f77c575e30284",
+    "semantic_hash": "deb4591ddfaeb38cec1f77c575e30284"
+  },
+  "deploy/monitoring/prometheusrule-high-error.yaml": {
+    "mtime": 1785730084.3100152,
+    "ast_hash": "eaf62e896e130d8aa4b9e0c5d8a67e84",
+    "semantic_hash": "eaf62e896e130d8aa4b9e0c5d8a67e84"
+  },
+  "deploy/monitoring/prometheusrule-slo.yaml": {
+    "mtime": 1785730084.3100152,
+    "ast_hash": "fdd67a28d9fda2a0affac43964a4258a",
+    "semantic_hash": "fdd67a28d9fda2a0affac43964a4258a"
+  },
+  "deploy/values/kube-prom-stack-values.yaml": {
+    "mtime": 1785722606.3709955,
+    "ast_hash": "6897bf1d11214ea8338cf9ea536118f4",
+    "semantic_hash": "6897bf1d11214ea8338cf9ea536118f4"
+  },
+  "services/detector-py/requirements.txt": {
+    "mtime": 1785722606.3714242,
+    "ast_hash": "0e1fd54702d44ebb690a81bdc89d51b1",
+    "semantic_hash": "0e1fd54702d44ebb690a81bdc89d51b1"
+  },
+  "deploy/monitoring/grafana-dashboard-go-http.json": {
+    "mtime": 1785730084.318015,
+    "ast_hash": "16a7f63854ee0fbf556d5a29b2550ea8",
+    "semantic_hash": "16a7f63854ee0fbf556d5a29b2550ea8"
+  },
+  "README.md": {
+    "mtime": 1785736683.533385,
+    "ast_hash": "9cdf7767ad0233c67de7b84dbf6b70d4",
+    "semantic_hash": "9cdf7767ad0233c67de7b84dbf6b70d4"
+  },
+  "deploy/monitoring/healer-servicemonitor.yaml": {
+    "mtime": 1785730084.318015,
+    "ast_hash": "9510237c2691c7b0fc05b1af943b3cf3",
+    "semantic_hash": "9510237c2691c7b0fc05b1af943b3cf3"
+  },
+  "docs/demo-notes.md": {
+    "mtime": 1785736734.217403,
+    "ast_hash": "6ab7ccad7fb444cc8b00657f0836aab1",
+    "semantic_hash": "6ab7ccad7fb444cc8b00657f0836aab1"
+  },
+  "docs/architecture.png": {
+    "mtime": 1785730084.3110151,
+    "ast_hash": "c687a2cce11410511929f044587c46b9",
+    "semantic_hash": "c687a2cce11410511929f044587c46b9"
+  },
+  "docs/demo-remediation-loop.gif": {
+    "mtime": 1785730084.3200152,
+    "ast_hash": "688eb425f2e2d396a29b9d76301f21bc",
+    "semantic_hash": "688eb425f2e2d396a29b9d76301f21bc"
+  }
+}
