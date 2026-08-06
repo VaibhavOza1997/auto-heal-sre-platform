@@ -107,10 +107,6 @@ func TestMaxRollbacksPerHour(t *testing.T) {
 // Each subtest uses its own target string so they can't interfere with
 // each other despite sharing that global state.
 
-func TestDeliberateCIBreak(t *testing.T) {
-	t.Fatal("intentional failure to verify CI goes red - see docs/ci-test-log.md")
-}
-
 func TestRollbackAllowed_DefaultCapIsOnePerHour(t *testing.T) {
 	t.Setenv("MAX_ROLLBACKS_PER_HOUR", "")
 	target := "default/test-target-default-cap"
