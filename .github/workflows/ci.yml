@@ -1,0 +1,54 @@
+name: CI
+
+# Runs on every push/PR. Free on a public repo (unlimited minutes on
+# GitHub-hosted standard runners) - see docs/portfolio-roadmap.md's
+# Engineering Principles on the zero-cost constraint this project works
+# under.
+on:
+  push:
+  pull_request:
+
+jobs:
+  go:
+    name: Go (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # go-http has no test files yet - `go test ./...` there just
+        # reports "no test files" (not a failure). It's still included so
+        # go vet/go build catch a broken commit to the demo app too.
+        module: [services/healer-go, demo-apps/go-http]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+      - name: go vet
+        working-directory: ${{ matrix.module }}
+        run: go vet ./...
+      - name: go build
+        working-directory: ${{ matrix.module }}
+        run: go build ./...
+      - name: go test
+        working-directory: ${{ matrix.module }}
+        run: go test ./... -v
+
+  python:
+    name: Python (detector-py)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/detector-py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: Install dependencies
+        run: pip install -r requirements.txt pytest ruff
+      - name: ruff check
+        run: ruff check .
+      - name: pytest
+        run: pytest -v

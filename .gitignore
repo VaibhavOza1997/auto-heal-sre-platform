@@ -13,3 +13,7 @@ demo-apps/go-http/server
 .DS_Store
 __pycache__/
 *.pyc
+
+# generated locally by `make webhook-secret` - shared webhook auth token,
+# never committed (see Makefile and docs/portfolio-roadmap.md Stage 2)
+.webhook-token

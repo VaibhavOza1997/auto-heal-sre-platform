@@ -109,7 +109,9 @@ locally with the matching tags and `kind load docker-image` them in before
 `make demo-up`; see `docs/demo-notes.md` for the exact commands used in
 testing.
 
-Individual targets: `kind-up`, `monitoring`, `app`, `healer`, `detector`,
+Individual targets: `kind-up`, `monitoring`, `app`, `webhook-secret`
+(generates the shared token Alertmanager and the ML detector authenticate
+to the healer with, see `docs/portfolio-roadmap.md`), `healer`, `detector`,
 `rules`, `dashboard`, `chaos` (installs the Chaos Mesh `PodChaos`, requires
 Chaos Mesh itself to already be installed), `down` (tears down the kind
 cluster).
@@ -161,6 +163,16 @@ pattern `detector-py` already used for the same division.
   session rather than round-robining - relevant if you're debugging by hand,
   see `docs/demo-notes.md`.
 
+## Testing strategy
+
+Every claim above is meant to be checkable, not aspirational (see `docs/demo-notes.md`
+for the trial log this already produced). Ongoing hardening work follows the
+same standard: [`docs/testing-strategy.md`](docs/testing-strategy.md) defines
+a four-layer method (unit, staging against a real `kind` cluster, regression,
+documented output) applied to each stage of [`docs/portfolio-roadmap.md`](docs/portfolio-roadmap.md),
+including how MTTR numbers are measured against a real no-automation baseline
+rather than asserted.
+
 ## Roadmap
 
 The current scope is a self-hostable demo: clone it, run `make demo-up`, and
@@ -194,4 +206,6 @@ deploy/chaos/          Chaos Mesh PodChaos manifest
 deploy/kind-cluster.yaml
 docs/architecture.png  Diagram (generated from the verified live architecture)
 docs/demo-notes.md     Full trial-run log: what was tested, what broke, what was fixed
+docs/portfolio-roadmap.md Staged plan for ongoing hardening work
+docs/testing-strategy.md  How each stage of that plan gets verified
 ```

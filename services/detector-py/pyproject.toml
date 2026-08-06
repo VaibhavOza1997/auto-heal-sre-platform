@@ -1,0 +1,12 @@
+[tool.ruff.lint]
+# BLE001 (no blind `except Exception`) is deliberately ignored here: this
+# script is a long-running poll loop (see main()'s `while True`) whose
+# entire job is to survive any single failed Prometheus query or healer
+# post and keep polling on the next tick, rather than crash the pod.
+# Catching Exception broadly and logging it is the intended resilience
+# pattern here, not an oversight - narrowing it per call site would add
+# several near-identical except blocks for no behavioral difference,
+# which is the kind of complexity docs/portfolio-roadmap.md's KISS
+# principle says to avoid. One documented ignore beats several
+# workarounds around the same non-issue.
+ignore = ["BLE001"]

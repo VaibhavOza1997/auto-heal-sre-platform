@@ -18,21 +18,37 @@ app:
 	kubectl apply -f deploy/app/deployment.yaml
 	kubectl apply -f deploy/app/service.yaml
 
-healer:
+# Generates (once) a local shared secret used to authenticate the two
+# legitimate webhook callers (Alertmanager, detector-py) to the healer's
+# /webhook - closes the "trusts any POST body" gap. Kept as one local file
+# (never committed, see .gitignore) plus one Kubernetes Secret, not a
+# second secret store - see docs/portfolio-roadmap.md Stage 2 for why a
+# shared bearer token was chosen over HMAC signing or mTLS. Declared as a
+# prerequisite of healer/detector/rules (not just demo-up) so running any
+# of those targets directly still works; within a single `make` invocation
+# a phony prerequisite only actually runs once even if several targets
+# depend on it, so this doesn't regenerate the secret three times.
+webhook-secret:
+	test -f .webhook-token || openssl rand -hex 32 > .webhook-token
+	kubectl create secret generic webhook-auth --namespace default \
+	  --from-literal=token=$$(cat .webhook-token) \
+	  --dry-run=client -o yaml | kubectl apply -f -
+
+healer: webhook-secret
 	kubectl apply -f deploy/healer/rbac.yaml
 	kubectl apply -f deploy/healer/deployment.yaml
 	kubectl apply -f deploy/healer/service.yaml
 
-detector:
+detector: webhook-secret
 	kubectl apply -f deploy/detector/deployment.yaml
 
-rules:
+rules: webhook-secret
 	kubectl apply -f deploy/monitoring/go-http-servicemonitor.yaml
 	kubectl apply -f deploy/monitoring/healer-servicemonitor.yaml
 	kubectl apply -f deploy/monitoring/go-http-alert.yaml
 	kubectl apply -f deploy/monitoring/prometheusrule-high-error.yaml
 	kubectl apply -f deploy/monitoring/prometheusrule-slo.yaml
-	kubectl apply -f deploy/monitoring/alertmanager-config.yaml
+	WEBHOOK_TOKEN=$$(cat .webhook-token) envsubst < deploy/monitoring/alertmanager-config.yaml | kubectl apply -f -
 	kubectl -n monitoring delete pod -l app.kubernetes.io/name=alertmanager
 
 # Grafana's sidecar (grafana-sc-dashboard, NAMESPACE=ALL) auto-discovers any
@@ -47,9 +63,9 @@ dashboard:
 	  | kubectl apply -f -
 
 # Full stack, in dependency order: cluster -> Prometheus/Grafana/Alertmanager
-# -> demo app -> healer -> alerting rules + ServiceMonitors -> ML detector
-# -> Grafana dashboard.
-demo-up: kind-up monitoring app healer rules detector dashboard
+# -> demo app -> shared webhook secret -> healer -> alerting rules +
+# ServiceMonitors -> ML detector -> Grafana dashboard.
+demo-up: kind-up monitoring app webhook-secret healer rules detector dashboard
 
 chaos:
 	kubectl apply -f deploy/chaos/pod-kill.yaml
