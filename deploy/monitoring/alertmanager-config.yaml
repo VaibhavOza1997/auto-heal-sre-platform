@@ -32,3 +32,14 @@ stringData:
       # Posting directly to :8080 has no route - only the Service's declared
       # port is programmed into kube-proxy's rules for the ClusterIP.
       - url: "http://healer.default.svc.cluster.local/webhook"
+        # Shared secret the healer's authorized() check expects (see
+        # services/healer-go/main.go). ${WEBHOOK_TOKEN} is substituted by
+        # the Makefile's `rules` target via envsubst before this manifest is
+        # applied - this file is a template, not a literal Secret anymore,
+        # so the token is never committed. Alertmanager has no native
+        # webhook body-signing option, only authorization/basic_auth, which
+        # is why a shared bearer token was chosen over HMAC signing here
+        # (see docs/portfolio-roadmap.md Stage 2).
+        http_config:
+          authorization:
+            credentials: "${WEBHOOK_TOKEN}"

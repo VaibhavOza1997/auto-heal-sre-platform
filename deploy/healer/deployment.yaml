@@ -25,4 +25,14 @@ spec:
           value: "10"
         - name: MAX_ROLLBACKS_PER_HOUR
           value: "1"
+        # Shared secret both legitimate webhook callers (Alertmanager,
+        # detector-py) must present as a Bearer token - see authorized() in
+        # services/healer-go/main.go and the Makefile's webhook-secret
+        # target, which creates this Secret from a locally-generated,
+        # never-committed token.
+        - name: WEBHOOK_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: webhook-auth
+              key: token
         ports: [{name: http, containerPort: 8080}]

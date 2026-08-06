@@ -20,3 +20,11 @@ spec:
             value: "http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090"
           - name: HEALER_URL
             value: "http://healer.default.svc.cluster.local/webhook"
+          # Same shared secret the healer expects - see
+          # deploy/healer/deployment.yaml and the Makefile's webhook-secret
+          # target.
+          - name: WEBHOOK_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: webhook-auth
+                key: token

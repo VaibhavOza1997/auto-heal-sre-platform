@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -172,7 +174,45 @@ func main() {
 	http.ListenAndServe(addr, mux)
 }
 
+// authorized reports whether r carries the shared webhook token this healer
+// was configured with. Alertmanager (via http_config.authorization in
+// deploy/monitoring/alertmanager-config.yaml) and detector-py (see
+// services/detector-py/app.py) are the only two legitimate callers, and
+// both send the same shared secret - sourced from one Kubernetes Secret,
+// see the Makefile's webhook-secret target - as a Bearer token. This closes
+// the "/webhook trusts any POST body" gap called out in the README roadmap.
+//
+// A single shared secret compared in constant time is deliberately simple:
+// HMAC body-signing was considered and rejected because Alertmanager's
+// webhook_configs has no native body-signing option, only bearer/basic
+// auth, so HMAC would need a signing relay in front of Alertmanager - a new
+// moving part to sign what Alertmanager itself can't sign. mTLS was also
+// considered and rejected as disproportionate to what's being protected
+// (an in-cluster-only endpoint, not internet-reachable - see the README's
+// own roadmap section on what real auth-in-front-of-everything would need
+// once it is). See docs/portfolio-roadmap.md Stage 2 for the full writeup.
+//
+// An empty WEBHOOK_TOKEN fails closed (returns false): an operator who
+// forgot to wire the secret should see 401s, not a healer that's quietly
+// wide open to anyone who can reach it in-cluster.
+func authorized(r *http.Request) bool {
+	want := os.Getenv("WEBHOOK_TOKEN")
+	if want == "" {
+		return false
+	}
+	got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
+
 func webhook(w http.ResponseWriter, r *http.Request) {
+	// Checked before the body is even decoded: an unauthenticated request
+	// should cost one header comparison, not a JSON parse plus (further
+	// down) a Kubernetes API round trip.
+	if !authorized(r) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	var a Alert
 	if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
 		http.Error(w, err.Error(), 400)
