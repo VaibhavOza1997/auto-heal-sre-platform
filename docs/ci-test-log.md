@@ -238,12 +238,37 @@ above), confirming this isn't a rubber-stamp suite for either function.
 `docs/testing-strategy.md`'s handoff (run tests, meta-check the two
 security-relevant functions) are now backed by real command output above.
 
-## GitHub Actions workflow - written, not exercised
+## GitHub Actions workflow - actually exercised
 
 `.github/workflows/ci.yml` runs `go vet`/`go build`/`go test` for both Go
-modules and `ruff`/`pytest` for the detector on every push and PR. It has
-not actually been run by GitHub Actions yet - that requires pushing to the
-real repository, which this session had no credentials for. Per
-`docs/testing-strategy.md`'s Stage 1 definition of done: push one commit
-that breaks a test on purpose (a throwaway branch is fine), confirm the
-Actions run goes red, fix it, confirm green, and link the run here.
+modules (`services/healer-go`, `demo-apps/go-http`) and `ruff`/`pytest` for
+the detector, on every push and PR. All of Stage 1/2's uncommitted work
+(auth, tests, this workflow file, docs) was committed to a new branch
+`stage1-2-auth-tests` and pushed to the real repository
+(`github.com/VaibhavOza1997/auto-heal-sre-platform`), opening
+[PR #1](https://github.com/VaibhavOza1997/auto-heal-sre-platform/pull/1).
+`gh auth status` confirmed a logged-in account with `repo`/`workflow`
+scopes before any push.
+
+**Run 1 - initial push, expected green:**
+[run 31073860508](https://github.com/VaibhavOza1997/auto-heal-sre-platform/actions/runs/31073860508) -
+all three jobs (`Go (services/healer-go)`, `Go (demo-apps/go-http)`,
+`Python (detector-py)`) passed.
+
+**Run 2 - deliberate break, expected and confirmed red.** Added
+`TestDeliberateCIBreak` (`t.Fatal(...)`) to `main_test.go`, committed,
+pushed:
+[run 31073950325](https://github.com/VaibhavOza1997/auto-heal-sre-platform/actions/runs/31073950325) -
+`Go (services/healer-go)` failed exactly at the `go test` step (`go vet`
+and `go build` in that same job stayed green, as expected since the break
+was a test-only failure); `Python (detector-py)` and
+`Go (demo-apps/go-http)` stayed green, correctly unaffected since the
+broken test lives only in `services/healer-go`.
+
+**Run 3 - revert, expected and confirmed green again.** Removed
+`TestDeliberateCIBreak`, committed, pushed:
+[run 31073993055](https://github.com/VaibhavOza1997/auto-heal-sre-platform/actions/runs/31073993055) -
+all jobs passed again.
+
+This closes Stage 1's CI verification: the gate was proven to fail on a
+real broken commit and pass on a real fix, not merely to exist.
